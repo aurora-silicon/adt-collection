@@ -118,6 +118,13 @@ class RedactionTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 DUMP['write_dump'](fixture(), parent, None, self.labels, OWNER)
 
+    def test_loader_properties_are_dropped(self):
+        props = [property_bytes('unknown-one', bytes(4)), property_bytes('aurora-exit-lux', bytes(4))]
+        loader = [property_bytes('aurora,dcp-live-rtkit', bytes(192))]
+        self.assertEqual(export(fixture(loader + props), self.labels, OWNER),
+                         export(fixture(props), self.labels, OWNER))
+        self.assertIn('zeroes(0x4)', export(fixture(props), self.labels, OWNER))
+
     def test_live_source_and_zero_padding(self):
         with tempfile.TemporaryDirectory() as temp:
             parent = Path(temp)

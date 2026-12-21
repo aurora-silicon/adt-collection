@@ -41,6 +41,9 @@ EXPLICIT_PRIVATE = {'unique-device-id', 'ecid', 'nonce', 'random-seed', 'vuid', 
                     'system-volume-auth-blob', 'host-os-information', 'bootp-response',
                     'nvram-proxy-data', 'host-mac-address', 'device-mac-address',
                     'local-mac-address', 'region-info'}
+# Aura chainload adds these to /chosen for its next stage. They are not part of iBoot's tree.
+# The comma matters: Apple's own ambient light properties start with "aurora-".
+LOADER_PREFIX = 'aurora,'
 TEMPLATE = re.compile(rb'syscfg/([A-Za-z0-9#_-]{4})(?:/(0x[0-9a-fA-F]+|[0-9]+))?(?:,.*)?\Z', re.S)
 COMPAT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_,.+-]{0,63}\Z')
 MODEL = re.compile(r'(?:Mac(?:Book(?:Air|Pro)?|mini|Pro|Studio)?|iMac|VirtualMac)\d+,\d+\Z')
@@ -129,7 +132,8 @@ def export(data, labels, owners):
         safe_props = [{'name': 'name', 'size': len(name) + 1, 'value': name.encode() + b'\0'}]
         output = []
         used = {'name'}
-        for i, prop in enumerate(node.properties):
+        props = [p for p in node.properties if not p.name.startswith(LOADER_PREFIX)]
+        for i, prop in enumerate(props):
             if prop.name == 'name':
                 continue
             key = prop.name
