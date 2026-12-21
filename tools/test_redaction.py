@@ -118,6 +118,19 @@ class RedactionTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 DUMP['write_dump'](fixture(), parent, None, self.labels, OWNER)
 
+    def test_live_source_and_zero_padding(self):
+        with tempfile.TemporaryDirectory() as temp:
+            parent = Path(temp)
+            missing, present = parent / 'device-tree-adt', parent / 'adt'
+            with self.assertRaises(ValueError):
+                DUMP['live_source']((missing, present))
+            # The kernel exports the whole reserved region, so zeroes follow the tree.
+            present.write_bytes(fixture() + bytes(0x4000))
+            source = DUMP['live_source']((missing, present))
+            self.assertEqual(source, present)
+            self.assertEqual(export(source.read_bytes(), self.labels, OWNER),
+                             export(fixture(), self.labels, OWNER))
+
 
 if __name__ == '__main__':
     unittest.main()

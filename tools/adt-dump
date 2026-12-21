@@ -17,7 +17,8 @@ from scan import (BOARD, NODE, PROPERTY, SENSITIVE, SYSCFG, VERSION_FIELDS, ZERO
                   entries, indicators, owner_pattern, value_hits)
 
 TOOLS = Path(__file__).resolve().parent
-PROC_ADT = Path('/proc/device-tree-adt')
+# Where a running kernel exposes the ADT it was handed: Gravity, then Aurora.
+LIVE_ADTS = (Path('/proc/device-tree-adt'), Path('/sys/firmware/apple/adt'))
 # live/: dumped from a running Mac. extracted/: read from a restore image.
 KINDS = ('live', 'extracted')
 RELEASE = re.compile(r'(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){1,3}\Z')
@@ -203,6 +204,13 @@ def write_dump(data, output_root, restore_version, labels, owners):
     return relative
 
 
+def live_source(candidates=LIVE_ADTS):
+    for path in candidates:
+        if path.exists():
+            return path
+    raise ValueError('this kernel exposes no ADT; use --from-file or --from-proxy')
+
+
 def proxy_data():
     target = os.environ.get('AURADEVICE') or os.environ.get('M1N1DEVICE')
     if not target or not Path(target).is_absolute() or not stat.S_ISCHR(Path(target).stat().st_mode):
@@ -220,7 +228,8 @@ def proxy_data():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--from', dest='source', type=Path, default=PROC_ADT)
+    mode.add_argument('--from', dest='source', type=Path,
+                      help='live ADT file (default: the one this kernel exposes)')
     mode.add_argument('--from-file', dest='input_file', type=Path)
     mode.add_argument('--from-proxy', action='store_true')
     mode.add_argument('--check', metavar='FILE', type=Path, nargs='+')
@@ -236,7 +245,10 @@ def main():
             results = [verify_path(path, labels, owners) for path in args.check]
             print(f'{len(results)} files checked, {results.count(False)} failed')
             return int(not all(results))
-        data = proxy_data() if args.from_proxy else (args.input_file or args.source).read_bytes()
+        if args.from_proxy:
+            data = proxy_data()
+        else:
+            data = (args.input_file or args.source or live_source()).read_bytes()
         print(write_dump(data, args.output_root, args.restore_version, labels, owners))
         return 0
     except (OSError, ImportError) as exc:
