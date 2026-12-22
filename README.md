@@ -17,12 +17,12 @@ When both exist for a board and release, prefer the live tree.
 ## Redaction
 
 Install the dependency with `python3 -m pip install -r tools/requirements.txt`.
-From the repository root, run `tools/adt-dump` to read the live ADT from
-`/proc/device-tree-adt`. For an existing binary, use
-`tools/adt-dump --from-file INPUT.bin`. To read from a local Aura or Graviton
-proxy, put its proxyclient on `PYTHONPATH`, set `AURADEVICE` or `M1N1DEVICE` to
-the serial character device, and run `tools/adt-dump --from-proxy`. Raw input
-stays in memory during a live export.
+From the repository root, run `tools/adt-dump` as root to read the live ADT from
+`/proc/device-tree-adt` or, on Aurora kernels, `/sys/firmware/apple/adt`. For an
+existing binary, use `tools/adt-dump --from-file INPUT.bin`. To read from a local
+Aura or Graviton proxy, put its proxyclient on `PYTHONPATH`, set `AURADEVICE` or
+`M1N1DEVICE` to the serial character device, and run `tools/adt-dump --from-proxy`.
+Raw input stays in memory during a live export.
 
 The tool preserves allowlisted hardware facts and replaces other property
 values with length-matched zeroes. Syscfg references retain their key and
