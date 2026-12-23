@@ -43,6 +43,9 @@ def known_boards():
 
 def metadata(tree, restore_version=None):
     root = properties(tree)
+    # A computed tree carries this mark. Its trims and voltages are not any Mac's.
+    if 'aurora,synthetic' in root:
+        raise ValueError('this is a computed tree, not one from a real Mac')
     children = {properties(child)['name'].rstrip(b'\0'): properties(child)
                 for child in tree.children}
     board = root.get('target-type', b'').rstrip(b'\0').decode('ascii')
