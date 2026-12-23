@@ -118,6 +118,14 @@ class RedactionTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 DUMP['write_dump'](fixture(), parent, None, self.labels, OWNER)
 
+    def test_computed_tree_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp:
+            marked = fixture([property_bytes('aurora,synthetic', b'for checks only\0')])
+            for restore_version in (None, '27.2'):
+                with self.assertRaisesRegex(ValueError, 'computed tree'):
+                    DUMP['write_dump'](marked, Path(temp), restore_version, self.labels, OWNER)
+            self.assertEqual(list(Path(temp).iterdir()), [])
+
 
 if __name__ == '__main__':
     unittest.main()
