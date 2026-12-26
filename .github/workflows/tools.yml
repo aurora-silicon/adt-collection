@@ -1,0 +1,31 @@
+name: Test tools changes
+# Runs the proposed tools, so it gets a read-only token and no secrets. check.yml
+# has a write token and must keep running the base tree's tools only. It refuses
+# every change outside the collection, so a maintainer has to merge those.
+on:
+  pull_request:
+    paths:
+      - 'tools/**'
+      - '.github/workflows/tools.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/requirements.txt
+      - run: python -m unittest discover -s tools -p 'test_*.py'
+      - name: Check the whole collection with the proposed tools
+        run: |
+          find live extracted -name '*.txt' -print0 > "$RUNNER_TEMP/dumps"
+          test -s "$RUNNER_TEMP/dumps"
+          xargs -0 -n 40 -P "$(nproc)" python tools/adt-dump --check < "$RUNNER_TEMP/dumps"
