@@ -41,6 +41,11 @@ STD_PROPERTIES = {
     "clock-ids": SafeGreedyRange(Int32ul),
     "clock-gates": SafeGreedyRange(Int32ul),
     "power-gates": SafeGreedyRange(Int32ul),
+    "dfp-endpoints": ADTStringList,
+    "ufp-endpoints": ADTStringList,
+    "aod": SafeGreedyRange(Int32ul),
+    "portmap": SafeGreedyRange(Int32ul),
+    "port-defaults": SafeGreedyRange(Int32ul),
 }
 
 PMAPIORanges = SafeGreedyRange(Struct(
