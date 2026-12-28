@@ -20,13 +20,20 @@ CELLS = {'#address-cells', '#size-cells', '#interrupt-cells', '#clock-cells',
          'vendor-id', 'revision-id', 'num-cpus', 'cpu-id', 'cluster-id',
          'die-count', 'dram-type', 'dram-size', 'dram-vendor-id', 'dram-base',
          'secure-boot', 'display-scale', 'display-rotation', 'display-boot-rotation',
-         'gpio-controller', 'interrupt-controller', 'dma-coherent', 'always-on'}
+         'gpio-controller', 'interrupt-controller', 'dma-coherent', 'always-on',
+         # Bring-up facts: watchdog revision, display crossbar and DP switch routing,
+         # USB-C port wiring. Small integers that describe the board, not the unit.
+         'wdt-version', 'dp-switch-parent', 'dp-switch-dfp-endpoint', 'dp-switch-ufp-endpoint',
+         'dp-switch-dfp-port', 'ufp-count', 'supports-aux-only',
+         'transport-type', 'transport-tunneled', 'hpm-class-type', 'port-number'}
 CELL_LISTS = {'reg', 'ranges', 'dma-ranges', 'assigned-addresses', 'cpu-impl-reg',
               'interrupts', 'interrupts-extended', 'interrupt-map', 'interrupt-map-mask',
               'clock-ids', 'clock-gates', 'power-gates', 'power-domains', 'clocks',
-              'resets', 'clock-frequencies', 'clock-frequencies-nclk', 'pinmux', 'gpio-pins', 'gpio-ranges', 'dma-channels'}
+              'resets', 'clock-frequencies', 'clock-frequencies-nclk', 'pinmux', 'gpio-pins', 'gpio-ranges', 'dma-channels',
+              'portmap', 'port-defaults', 'aod'}
 STRINGS = {'compatible', 'device_type', 'status', 'model', 'platform-name',
-           'target-type', 'target-sub-type', 'regulatory-model-number'}
+           'target-type', 'target-sub-type', 'regulatory-model-number',
+           'compatible-device-fallback', 'port-location', 'dfp-endpoints', 'ufp-endpoints'}
 CHOSEN = {'board-id', 'chip-id', 'chip-epoch', 'dram-type', 'dram-size',
           'dram-vendor-id', 'dram-base', 'secure-boot', 'display-scale',
           'display-rotation', 'display-boot-rotation', 'AAPL,phandle', '#address-cells'}
@@ -46,6 +53,10 @@ COMPAT = re.compile(r'[A-Za-z0-9][A-Za-z0-9_,.+-]{0,63}\Z')
 MODEL = re.compile(r'(?:Mac(?:Book(?:Air|Pro)?|mini|Pro|Studio)?|iMac|VirtualMac)\d+,\d+\Z')
 DEV_TYPE = re.compile(r'(?:bootrom|soc|cpu|memory|pci|pciex|serial|display|network|gpio|i2c|spmi|'
                       r'usb|audio|spi|nvme|timer|interrupt-controller|power-management)\Z')
+PORT_WORD = (r'(?:front|back|rear|left|right|top|bottom|side|center|middle|inner|outer|upper|lower|'
+             r'usb|usbc|thunderbolt|hdmi|magsafe|[0-9])')
+PORT_LOCATION = re.compile(PORT_WORD + r'(?:[- /]' + PORT_WORD + r')*\Z', re.I)
+ENDPOINT = re.compile(r'[a-z][a-z0-9_-]{0,23}\Z')
 STATUS = {'okay', 'ok', 'disabled', 'fail', 'reserved'}
 
 
@@ -58,9 +69,13 @@ def public_string(key, data, labels):
         return False
     if key == 'compatible':
         return len(strings) <= 16 and all(s in labels['C'] and COMPAT.fullmatch(s) for s in strings)
+    if key in {'dfp-endpoints', 'ufp-endpoints'}:
+        return 0 < len(strings) <= 16 and all(ENDPOINT.fullmatch(s) for s in strings)
     if len(strings) != 1:
         return False
     value = strings[0]
+    if key == 'compatible-device-fallback':
+        return bool(MODEL.fullmatch(value))
     if key == 'model':
         return bool(MODEL.fullmatch(value) or BOARD.fullmatch(value))
     if key == 'platform-name':
@@ -69,6 +84,8 @@ def public_string(key, data, labels):
         return bool(re.fullmatch(r'A\d{4}', value))
     if key in {'target-type', 'target-sub-type'}:
         return bool(BOARD.fullmatch(value))
+    if key == 'port-location':
+        return bool(PORT_LOCATION.fullmatch(value))
     if key == 'status':
         return value in STATUS
     if key == 'device_type':
@@ -83,6 +100,8 @@ def keep_value(path, key, data, labels):
         return False
     if key in CELLS:
         return len(data) in (0, 4, 8)
+    if key == 'aod':
+        return len(data) == 8
     if key in CELL_LISTS:
         return len(data) <= 4096 and len(data) % 4 == 0
     return key in STRINGS | VERSION_FIELDS and public_string(key, data, labels)
@@ -186,6 +205,9 @@ def export(data, labels, owners):
 def rendered_value(key, rendered, labels):
     if key in CELLS | CELL_LISTS:
         return numeric_value(key, rendered)
+    if key in {'dfp-endpoints', 'ufp-endpoints'}:
+        return (rendered.startswith('[') and rendered.endswith(']') and
+                public_string(key, '\0'.join(rendered[1:-1].split(', ')).encode('ascii', 'replace') + b'\0', labels))
     if key == 'compatible':
         return (rendered.startswith('[') and rendered.endswith(']') and
                 all(token in labels['C'] for token in rendered[1:-1].split(', ')))
